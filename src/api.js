@@ -139,7 +139,7 @@ function sanitizeTicket(raw, fallback) {
     ask: cleanStr(raw?.ask, fallback.ask, 200),
     needsImage: fallback.needsImage,
     imagePrompt: fallback.needsImage ? cleanStr(raw?.imagePrompt, fallback.imagePrompt, 260) : "",
-    imageCaption: fallback.needsImage ? cleanStr(raw?.imageCaption, fallback.imageCaption, 64) : "",
+    imageCaption: fallback.needsImage ? cleanStr(raw?.imageCaption, fallback.imageCaption, 110) : "",
     recommendedStamp: recommended,
     trapHint: cleanStr(raw?.trapHint, fallback.trapHint, 160),
     stampLabels: {
