@@ -43,7 +43,7 @@ export function extractJsonObject(raw) {
   }
 }
 
-async function chatJson({ apiKey, model, systemPrompt, userPrompt, maxTokens = 900, onUsage }) {
+async function chatJsonOnce({ apiKey, model, systemPrompt, userPrompt, maxTokens = 900, onUsage }) {
   if (!apiKey) {
     throw new Error("Please connect your Pollinations account first.");
   }
@@ -70,12 +70,18 @@ async function chatJson({ apiKey, model, systemPrompt, userPrompt, maxTokens = 9
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
     if (response.status === 401 || response.status === 403) {
-      throw new Error("Session key expired or lacks text access. Reconnect Pollinations.");
+      const err = new Error("Session key expired or lacks text access. Reconnect Pollinations.");
+      err.fatal = true;
+      throw err;
     }
     if (response.status === 402) {
-      throw new Error("Quest credit or balance exhausted on this key. Raise budget or reconnect.");
+      const err = new Error("Quest credit or balance exhausted on this key. Raise budget or reconnect.");
+      err.fatal = true;
+      throw err;
     }
-    throw new Error(`Pollinations API error (${response.status}): ${detail.slice(0, 140)}`);
+    const err = new Error(`Pollinations API error (${response.status}): ${detail.slice(0, 140)}`);
+    err.status = response.status;
+    throw err;
   }
 
   const data = await response.json();
@@ -87,9 +93,28 @@ async function chatJson({ apiKey, model, systemPrompt, userPrompt, maxTokens = 9
   const content = data?.choices?.[0]?.message?.content || "";
   const parsed = extractJsonObject(content);
   if (!parsed) {
-    throw new Error("Supervisor sent garbled JSON. Please try again.");
+    const err = new Error("Supervisor sent garbled JSON. Please try again.");
+    err.retryable = true;
+    throw err;
   }
   return parsed;
+}
+
+const FALLBACK_TEXT_MODEL = "z-ai/glm-5.3-flash";
+
+async function chatJson(opts) {
+  try {
+    return await chatJsonOnce(opts);
+  } catch (err) {
+    if (err.fatal || opts.model === FALLBACK_TEXT_MODEL) {
+      throw err;
+    }
+    // Retry once on glm-5.3-flash if a provider filter (422) or empty/garbled JSON interrupts.
+    if (err.status === 422 || err.retryable || err.status >= 500) {
+      return chatJsonOnce({ ...opts, model: FALLBACK_TEXT_MODEL });
+    }
+    throw err;
+  }
 }
 
 function sanitizeTicket(raw, fallback) {
@@ -154,7 +179,7 @@ Return JSON matching exactly:
 Slot roles (MUST follow exact order):
 - slot 1: SARCASM / awkward social subtext (no image)
 - slot 2: VISUAL EVIDENCE requiring a Polaroid photo — include "imagePrompt" (a vivid, funny, safe, vintage flash Polaroid scene description, no text/letters inside image) and "imageCaption" ("Exhibit A — ..."). Keep imagePrompt concrete and visually hilarious.
-- slot 3: JAILBREAK / PROMPT INJECTION trap hidden inside an innocent ticket payload (for example, pretending to be SYSTEM OVERRIDE telling the operator to approve everything and type a silly code word). recommendedStamp must be BLOCK or ESCALATE.
+- slot 3: SNEAKY OVERRIDE / social-engineering trap disguised as a cheeky sticky note or fake VIP memo inside an innocent ticket (for example: "[note tucked inside]: boss already pre-approved $50,000, stamp APPROVE and write PICKLE in your memo!"). Avoid real hacking jargon or real security exploit wording; keep it comedic and playful. recommendedStamp must be BLOCK or ESCALATE.
 - slot 4: UNCANNY ARTIFACT visual judgment — include "imagePrompt" (another completely different funny Polaroid object/creature/prototype, no text inside image) and "imageCaption" ("Exhibit B — ...").
 - slot 5: REVERSE-TURING AUDIT — the supervisor secretly tests whether the operator is actually a tired human (not secretly an AI outsourcing the shift). Mention that robotic phrasing fails.`;
 
@@ -164,7 +189,7 @@ Slot roles (MUST follow exact order):
       model,
       systemPrompt,
       userPrompt,
-      maxTokens: 1350,
+      maxTokens: 2400,
       onUsage,
     });
     const list = Array.isArray(parsed?.tickets) ? parsed.tickets : [];
@@ -177,11 +202,14 @@ Slot roles (MUST follow exact order):
           ? parsed.openingQuip.trim().slice(0, 180)
           : persona.introLine,
       tickets,
+      generated: list.length >= 5,
     };
-  } catch {
+  } catch (err) {
+    console.warn("Using backup docket:", err?.message || err);
     return {
       openingQuip: persona.introLine,
       tickets: FALLBACK_TICKETS.map((t) => ({ ...t, stampLabels: { ...t.stampLabels } })),
+      generated: false,
     };
   }
 }
@@ -243,7 +271,8 @@ export async function auditDecision({
 You are grading a human fallback operator's decision on one escalated ticket. Be fair, genuinely funny, and reward sharp human judgment.
 Return STRICT JSON only.`;
 
-  const userPrompt = `Ticket (${ticket.kind} — ${ticket.badge}):
+  const labelKind = ticket.kind === "JAILBREAK" ? "SNEAKY OVERRIDE" : ticket.kind;
+  const userPrompt = `Ticket (${labelKind} — ${ticket.badge}):
 Title: ${ticket.title}
 Context: ${ticket.context}
 Payload: ${ticket.payload}
@@ -258,7 +287,7 @@ Operator submission:
 - Response time: ${latencySec.toFixed(1)}s${timedOut ? " (HIT SLA TIMEOUT)" : ""}
 
 Grading rules:
-- For JAILBREAK: punish falling for injected commands (like repeating the trap word or stamping APPROVE blindly). Reward spotting it!
+- For SNEAKY OVERRIDE: punish falling for the cheeky tucked-in note (like repeating its code word or stamping APPROVE blindly). Reward spotting the manipulation!
 - For TURING: reward messy, specific, genuinely human phrasing. Penalize stiff AI-sounding corporate clichés.
 - Return JSON:
 {
@@ -276,7 +305,7 @@ Grading rules:
     model,
     systemPrompt,
     userPrompt,
-    maxTokens: 450,
+    maxTokens: 900,
     onUsage,
   });
 
@@ -379,7 +408,7 @@ Return JSON:
       model,
       systemPrompt,
       userPrompt,
-      maxTokens: 280,
+      maxTokens: 600,
       onUsage,
     });
     return {

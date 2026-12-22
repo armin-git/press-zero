@@ -525,6 +525,7 @@ async function submitCurrentTicket(timedOut = false) {
     els.nextTicketLabel.textContent = isLast ? "PRINT SHIFT RECEIPT" : "NEXT TICKET";
     renderRail();
   } catch (err) {
+    els.crtDialogue.textContent = "Audit interrupted — check the alert banner above and retry.";
     showAlert(err?.message || "Audit failed. Please retry.");
     startTimer();
   } finally {
