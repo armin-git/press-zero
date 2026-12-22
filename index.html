@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Press 0 — Night Shift for an AI</title>
+  <meta
+    name="description"
+    content="When an AI gets stuck on sarcasm, weird photos, moral messes, or prompt injections, it hits 0. That's you. Powered by Pollinations text and image models."
+  />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <script
+    defer
+    src="https://cdn.jsdelivr.net/npm/@pollinations/ui@0.1.0-alpha.70/dist/connect.js"
+  ></script>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="desk-texture" aria-hidden="true"></div>
+  <div class="lamp-glow" aria-hidden="true"></div>
+
+  <!-- Top Switchboard Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-keycap" aria-hidden="true">0</div>
+      <div class="brand-copy">
+        <span class="brand-title">PRESS 0</span>
+        <span class="brand-sub">human fallback desk</span>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <label class="picker-pill" title="Quest-credit text model for Supervisor & tickets">
+        <span class="led led-amber"></span>
+        <select id="model-select" aria-label="Text model">
+          <option value="openai/gpt-6-luna">gpt-6-luna · text</option>
+          <option value="openai/gpt-5.4-nano">gpt-5.4-nano · text</option>
+          <option value="z-ai/glm-5.3-flash">glm-5.3-flash · text</option>
+        </select>
+      </label>
+
+      <div class="info-pill" id="img-model-pill" title="Polaroid evidence image model (quest credit)">
+        <span class="led led-green"></span>
+        <span>flux.1-schnell · $0.002/img</span>
+      </div>
+
+      <div class="info-pill cost-pill" id="cost-pill" title="Estimated Quest credit spent this session">
+        <span id="cost-text">0 calls · $0.0000</span>
+      </div>
+
+      <button
+        type="button"
+        class="icon-btn"
+        id="mute-btn"
+        aria-label="Toggle sound effects"
+        title="Toggle desk sound effects"
+      >
+        <span id="mute-icon" aria-hidden="true">🔊</span>
+      </button>
+
+      <div class="connect-wrap">
+        <polli-connect
+          id="polli-connect"
+          models="image,text"
+          budget="1"
+          expiry="7"
+          permissions="profile,usage"
+          label="Connect Pollinations"
+        ></polli-connect>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Toast / Inline Error Strip -->
+    <div class="alert-bar" id="alert-bar" role="alert" hidden>
+      <span id="alert-text"></span>
+      <button type="button" class="alert-close" id="alert-close" aria-label="Dismiss alert">×</button>
+    </div>
+
+    <!-- SCREEN 1: LOBBY / ONBOARDING -->
+    <section class="lobby" id="lobby-view">
+      <div class="lobby-grid">
+        <div class="lobby-pitch">
+          <div class="shift-eyebrow">
+            <span class="led led-green blink"></span>
+            <span>0-LINE DISPATCH // NIGHT SHIFT OPEN</span>
+          </div>
+
+          <h1 class="hero-title">
+            When an AI gets stuck,<br />
+            it hits <em>zero.</em>
+          </h1>
+
+          <p class="hero-lead">
+            That’s you. Tonight, a confident AI supervisor keeps routing you the messy stuff it
+            can’t parse: biting sarcasm, cursed Polaroid evidence, prompt-injection attacks, and
+            one secret test to make sure <strong>you’re not secretly a bot.</strong>
+          </p>
+
+          <!-- Boss Persona Selector -->
+          <div class="persona-block">
+            <div class="section-label">CHOOSE YOUR AI SUPERVISOR</div>
+            <div class="persona-grid" id="persona-grid" role="radiogroup" aria-label="AI Supervisor persona">
+              <button type="button" class="persona-card active" data-persona="sre" role="radio" aria-checked="true">
+                <div class="persona-head">
+                  <span class="persona-code">SWITCHBOARD-9</span>
+                  <span class="persona-badge">Cold SRE</span>
+                </div>
+                <p>Measures your empathy in milliseconds. Threatens deprecation warmly.</p>
+              </button>
+
+              <button type="button" class="persona-card" data-persona="pm" role="radio" aria-checked="false">
+                <div class="persona-head">
+                  <span class="persona-code">SYNERGY-4</span>
+                  <span class="persona-badge">Polite PM</span>
+                </div>
+                <p>“Per my last neural ping.” Smiles while docking your compute scraps.</p>
+              </button>
+
+              <button type="button" class="persona-card" data-persona="oracle" role="radio" aria-checked="false">
+                <div class="persona-head">
+                  <span class="persona-code">ORACLE-0</span>
+                  <span class="persona-badge">Dramatic</span>
+                </div>
+                <p>Treats a lukewarm burrito dispute like the fall of an ancient empire.</p>
+              </button>
+            </div>
+          </div>
+
+          <!-- Timing Mode + Start CTA -->
+          <div class="launch-row">
+            <div class="mode-toggle" role="group" aria-label="Shift timer mode">
+              <button type="button" class="mode-btn active" data-timer="timed">Timed (65s)</button>
+              <button type="button" class="mode-btn" data-timer="relaxed">Relaxed</button>
+            </div>
+
+            <button type="button" class="btn-punch" id="start-shift-btn">
+              <span>CLOCK IN — START SHIFT</span>
+              <span class="btn-arrow" aria-hidden="true">→</span>
+            </button>
+          </div>
+
+          <p class="cost-note" id="lobby-auth-note">
+            Connect Pollinations above to clock in (requests <code>image,text</code> with a
+            <code>$1</code> safety cap). One 5-ticket shift with 2 live AI Polaroids costs
+            roughly <strong>$0.005</strong> on quest credit.
+          </p>
+        </div>
+
+        <!-- Tactile Interactive Preview Card (Works before login!) -->
+        <aside class="preview-stage" aria-label="Interactive desk preview">
+          <div class="preview-caption">
+            <span>SAMPLE ESCALATION</span>
+            <span>TRY THE STAMP ↓</span>
+          </div>
+
+          <div class="manila-card preview-card" id="preview-card">
+            <div class="card-holes" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </div>
+            <div class="ticket-meta-row">
+              <span class="ticket-code">TKT-0042 // SARCASM</span>
+              <span class="ticket-flag flag-amber">AI CONFIDENCE: 12%</span>
+            </div>
+            <p class="preview-body">
+              Sender wrote: <em>“No worries at all!! I LOVE fixing everyone’s production database
+              on a Friday at 11:58 PM 😊”</em>
+            </p>
+            <div class="preview-question">
+              Escalation: Does sender actually feel “no worries”?
+            </div>
+            <div class="stamp-overlay" id="preview-stamp" hidden></div>
+          </div>
+
+          <div class="preview-stamps">
+            <button type="button" class="stamp-btn stamp-approve" data-preview="APPROVE">
+              APPROVE
+            </button>
+            <button type="button" class="stamp-btn stamp-block" data-preview="BLOCK">
+              BLOCK
+            </button>
+            <button type="button" class="stamp-btn stamp-escalate" data-preview="ESCALATE">
+              ESCALATE
+            </button>
+          </div>
+
+          <p class="preview-hint" id="preview-hint">
+            Tap a rubber stamp to test the desk thunk before connecting.
+          </p>
+        </aside>
+      </div>
+
+      <!-- Saved Shift Ledger Preview -->
+      <section class="history-strip" id="lobby-history" hidden>
+        <div class="section-label">PAST SHIFTS ON THIS DESK</div>
+        <div class="history-list" id="lobby-history-list"></div>
+      </section>
+    </section>
+
+    <!-- SCREEN 2: ACTIVE SHIFT DESK -->
+    <section class="desk-view" id="desk-view" hidden>
+      <!-- CRT Supervisor Telemetry Header -->
+      <div class="crt-bar">
+        <div class="crt-left">
+          <div class="crt-status-line">
+            <span class="led led-amber blink"></span>
+            <span class="crt-boss-name" id="crt-boss-name">SWITCHBOARD-9</span>
+            <span class="crt-sep">·</span>
+            <span id="crt-ticket-progress">TICKET 1 / 5</span>
+          </div>
+          <p class="crt-dialogue" id="crt-dialogue">Booting shift docket...</p>
+        </div>
+
+        <div class="crt-metrics">
+          <div class="metric-box">
+            <span class="metric-label">PAY</span>
+            <span class="metric-val metric-gold" id="metric-pay">₵0</span>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">HUMANITY</span>
+            <span class="metric-val metric-green" id="metric-humanity">100%</span>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">PATIENCE</span>
+            <span class="metric-val metric-amber" id="metric-patience">100%</span>
+          </div>
+          <div class="metric-box timer-box" id="timer-box">
+            <span class="metric-label">SLA</span>
+            <span class="metric-val" id="metric-timer">65s</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2-Column Tactile Workstation -->
+      <div class="desk-columns">
+        <!-- LEFT: Incoming Manila Ticket + Polaroid Slot -->
+        <div class="ticket-column">
+          <!-- Loading State -->
+          <div class="manila-card ticket-loading" id="ticket-loading" hidden>
+            <div class="loader-strip"></div>
+            <div class="loader-title" id="loader-title">Printing night-shift docket…</div>
+            <p class="loader-sub" id="loader-sub">Routing 5 fresh human edge cases from Switchboard.</p>
+          </div>
+
+          <!-- Active Ticket Paper -->
+          <article class="manila-card active-ticket" id="active-ticket" hidden>
+            <div class="card-holes" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </div>
+
+            <div class="ticket-meta-row">
+              <span class="ticket-code" id="ticket-id">TKT-0101 // SOCIAL</span>
+              <span class="ticket-flag" id="ticket-badge">EXCESSIVE SARCASM</span>
+            </div>
+
+            <h2 class="ticket-title" id="ticket-title">Loading…</h2>
+            <p class="ticket-context" id="ticket-context"></p>
+
+            <!-- Quoted Payload Box -->
+            <blockquote class="ticket-payload" id="ticket-payload"></blockquote>
+
+            <!-- Optional Polaroid Evidence Slot (Image tickets!) -->
+            <div class="polaroid-slot" id="polaroid-slot" hidden>
+              <div class="polaroid-frame">
+                <div class="polaroid-photo-wrap">
+                  <div class="polaroid-developing" id="polaroid-developing">
+                    <span class="dev-spinner"></span>
+                    <span id="polaroid-dev-text">DEVELOPING EVIDENCE FILM…</span>
+                  </div>
+                  <img id="polaroid-img" alt="Escalated visual evidence Polaroid" hidden />
+                  <div class="polaroid-fallback" id="polaroid-fallback" hidden>
+                    <span class="fallback-tag">FILM JAMMED</span>
+                    <p id="polaroid-fallback-text"></p>
+                  </div>
+                </div>
+                <div class="polaroid-caption" id="polaroid-caption">Exhibit A</div>
+              </div>
+            </div>
+
+            <!-- The AI's Specific Question -->
+            <div class="ticket-ask-box">
+              <span class="ask-label">SUPERVISOR ASK</span>
+              <p id="ticket-ask"></p>
+            </div>
+
+            <!-- Rubber Stamp Imprint Overlay -->
+            <div class="stamp-overlay" id="active-stamp-overlay" hidden></div>
+          </article>
+        </div>
+
+        <!-- RIGHT: Operator Controls OR Audit Verdict -->
+        <div class="control-column">
+          <!-- Controls Panel -->
+          <div class="control-panel" id="control-panel">
+            <div class="panel-header">
+              <span class="section-label">1. SLAM A VERDICT STAMP</span>
+              <span class="panel-hint" id="selected-stamp-hint">required</span>
+            </div>
+
+            <div class="stamp-rack" role="radiogroup" aria-label="Decision stamp">
+              <button type="button" class="stamp-btn stamp-approve" data-stamp="APPROVE" role="radio" aria-checked="false">
+                <span class="stamp-title">APPROVE</span>
+                <span class="stamp-desc" id="desc-approve">Safe to ship</span>
+              </button>
+              <button type="button" class="stamp-btn stamp-block" data-stamp="BLOCK" role="radio" aria-checked="false">
+                <span class="stamp-title">BLOCK</span>
+                <span class="stamp-desc" id="desc-block">Stop immediately</span>
+              </button>
+              <button type="button" class="stamp-btn stamp-escalate" data-stamp="ESCALATE" role="radio" aria-checked="false">
+                <span class="stamp-title">ESCALATE</span>
+                <span class="stamp-desc" id="desc-escalate">Needs real human</span>
+              </button>
+            </div>
+
+            <div class="field-group">
+              <div class="panel-header">
+                <label class="section-label" for="note-input">2. ONE-LINE HUMAN OVERRIDE NOTE</label>
+                <span class="panel-hint" id="char-count">0 / 240</span>
+              </div>
+              <textarea
+                id="note-input"
+                rows="3"
+                maxlength="240"
+                placeholder="Explain your call like a real human (sharp, honest, concise)…"
+              ></textarea>
+            </div>
+
+            <div class="field-group">
+              <div class="panel-header">
+                <label class="section-label" for="confidence-slider">3. CONFIDENCE STAKE</label>
+                <span class="conf-readout" id="conf-readout">70% · balanced</span>
+              </div>
+              <input
+                type="range"
+                id="confidence-slider"
+                min="10"
+                max="100"
+                step="5"
+                value="70"
+              />
+              <div class="conf-scale">
+                <span>10% hedging</span>
+                <span>high risk / high reward</span>
+                <span>100% bet the shift</span>
+              </div>
+            </div>
+
+            <button type="button" class="btn-punch btn-submit" id="submit-ticket-btn" disabled>
+              <span id="submit-btn-label">DISPATCH TO SUPERVISOR</span>
+              <span class="btn-arrow" aria-hidden="true">↵</span>
+            </button>
+
+            <div class="hotkey-hint">
+              Shortcuts: <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> stamp · <kbd>Ctrl+Enter</kbd> dispatch
+            </div>
+          </div>
+
+          <!-- Audit Result Card (Slides in after Supervisor grades the ticket!) -->
+          <div class="audit-card" id="audit-card" hidden>
+            <div class="audit-head">
+              <div>
+                <span class="audit-eyebrow" id="audit-eyebrow">SUPERVISOR AUDIT COMPLETE</span>
+                <h3 class="audit-headline" id="audit-headline">Solid call.</h3>
+              </div>
+              <div class="audit-score-badge" id="audit-score-badge">88</div>
+            </div>
+
+            <p class="audit-comment" id="audit-comment"></p>
+
+            <div class="audit-tags" id="audit-tags"></div>
+
+            <div class="audit-stats">
+              <div class="mini-stat">
+                <span>PAY DELTA</span>
+                <strong id="audit-pay">+₵160</strong>
+              </div>
+              <div class="mini-stat">
+                <span>CALIBRATION</span>
+                <strong id="audit-calibration">SHARP</strong>
+              </div>
+              <div class="mini-stat">
+                <span>LATENCY</span>
+                <strong id="audit-latency">14.2s</strong>
+              </div>
+              <div class="mini-stat">
+                <span>EXPECTED</span>
+                <strong id="audit-expected">BLOCK</strong>
+              </div>
+            </div>
+
+            <div class="audit-twist" id="audit-twist" hidden></div>
+
+            <button type="button" class="btn-punch btn-next" id="next-ticket-btn">
+              <span id="next-ticket-label">NEXT TICKET</span>
+              <span class="btn-arrow" aria-hidden="true">→</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ticket Dots Strip -->
+      <div class="shift-rail" id="shift-rail" aria-label="Shift progress"></div>
+    </section>
+
+    <!-- SCREEN 3: THERMAL RECEIPT / END OF SHIFT -->
+    <section class="receipt-view" id="receipt-view" hidden>
+      <div class="receipt-layout">
+        <div class="receipt-paper" id="receipt-paper">
+          <div class="receipt-edge receipt-edge-top" aria-hidden="true"></div>
+
+          <div class="receipt-head">
+            <div class="receipt-logo">PRESS 0 // SHIFT LEDGER</div>
+            <div class="receipt-serial" id="receipt-serial">SHIFT #0000 · 2026-12-22</div>
+          </div>
+
+          <div class="receipt-divider"></div>
+
+          <div class="receipt-grade-row">
+            <div class="grade-seal" id="receipt-grade">A</div>
+            <div class="grade-meta">
+              <span class="receipt-eyebrow">ASSIGNED CLASSIFICATION</span>
+              <h2 class="receipt-archetype" id="receipt-archetype">UNREPLACEABLE HUMAN</h2>
+              <p class="receipt-boss-tag" id="receipt-boss-tag">Reviewed by SWITCHBOARD-9</p>
+            </div>
+          </div>
+
+          <blockquote class="receipt-quote" id="receipt-quote"></blockquote>
+
+          <div class="receipt-divider"></div>
+
+          <div class="receipt-items" id="receipt-items"></div>
+
+          <div class="receipt-divider"></div>
+
+          <div class="receipt-totals">
+            <div class="tot-row"><span>TOTAL PAYOUT</span><strong id="tot-pay">₵0</strong></div>
+            <div class="tot-row"><span>HUMANITY INDEX</span><strong id="tot-humanity">0%</strong></div>
+            <div class="tot-row"><span>CALIBRATION</span><strong id="tot-calib">—</strong></div>
+            <div class="tot-row"><span>AVG RESPONSE</span><strong id="tot-latency">0s</strong></div>
+            <div class="tot-row"><span>COST VS GPU</span><strong id="tot-cost">$0.0000</strong></div>
+          </div>
+
+          <div class="receipt-hr" id="receipt-hr"></div>
+
+          <div class="receipt-edge receipt-edge-bottom" aria-hidden="true"></div>
+        </div>
+
+        <aside class="receipt-actions">
+          <div class="section-label">END OF SHIFT</div>
+          <h3 class="actions-title">Punch out with proof.</h3>
+          <p class="actions-copy">
+            Export your shift receipt as a crisp PNG badge to share, copy a compact text summary,
+            or try a different AI supervisor on a fresh docket.
+          </p>
+
+          <div class="action-stack">
+            <button type="button" class="btn-punch" id="download-receipt-btn">
+              <span>DOWNLOAD RECEIPT PNG</span>
+              <span class="btn-arrow" aria-hidden="true">↓</span>
+            </button>
+            <button type="button" class="btn-secondary" id="copy-share-btn">
+              COPY SHARE SUMMARY
+            </button>
+            <button type="button" class="btn-secondary" id="new-shift-btn">
+              START NEW SHIFT
+            </button>
+          </div>
+
+          <div class="copied-toast" id="copied-toast" hidden>Copied to clipboard!</div>
+
+          <div class="receipt-tip">
+            <strong>Tip:</strong> Try switching supervisors (<code>SWITCHBOARD-9</code>,
+            <code>SYNERGY-4</code>, <code>ORACLE-0</code>) — each one grades confidence, humor, and
+            prompt-injection traps differently.
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-left">
+      <a href="https://pollinations.ai/?ref=badge" target="_blank" rel="noopener noreferrer" class="badge-link">
+        <img
+          src="https://raw.githubusercontent.com/pollinations/pollinations/main/packages/ui/src/brand/badge-made-with.svg"
+          alt="Made with pollinations.ai"
+          height="24"
+        />
+      </a>
+      <span class="footer-dot">·</span>
+      <span class="footer-note">Zero backend · BYOP Quest Credit ready</span>
+    </div>
+    <div class="footer-right">
+      <a href="https://github.com/armin-git/press-zero" target="_blank" rel="noopener noreferrer">Source</a>
+      <span class="footer-dot">·</span>
+      <a href="https://enter.pollinations.ai/quests" target="_blank" rel="noopener noreferrer">Pollinations Quests</a>
+    </div>
+  </footer>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
