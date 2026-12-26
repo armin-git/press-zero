@@ -6,6 +6,8 @@ A browser-only role-reversal game where an AI supervisor calls **0** whenever it
 
 **Live demo:** https://armin-git.github.io/press-zero/
 
+![Press 0 — night shift fallback desk (1280×720)](assets/catalog-1280x720.png)
+
 Built for [Pollinations Quest #23938](https://github.com/pollinations/pollinations/issues/23938).
 
 ## Features
