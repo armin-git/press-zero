@@ -664,6 +664,26 @@ polli-connect {
   color: var(--manila-muted);
 }
 
+.ticket-flag-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ticket-prepared-badge {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px dashed #9a5a00;
+  background: rgba(245, 184, 65, 0.22);
+  color: #6b3b00;
+  text-transform: uppercase;
+}
+
 .ticket-flag {
   font-family: var(--font-mono);
   font-size: 0.67rem;

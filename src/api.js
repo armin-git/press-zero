@@ -125,20 +125,28 @@ function sanitizeTicket(raw, fallback) {
     ? String(raw.recommendedStamp).toUpperCase()
     : fallback.recommendedStamp;
 
-  const cleanStr = (val, fb, maxLen = 280) =>
-    typeof val === "string" && val.trim().length > 2 ? val.trim().slice(0, maxLen) : fb;
+  let usedFallback = !raw || typeof raw !== "object";
+  const cleanStr = (val, fb, maxLen = 280, required = false) => {
+    if (typeof val === "string" && val.trim().length > 2) {
+      return val.trim().slice(0, maxLen);
+    }
+    if (required) usedFallback = true;
+    return fb;
+  };
 
   return {
     slot: fallback.slot,
     id: cleanStr(raw?.id, fallback.id, 18),
     kind: validKinds.includes(kind) ? kind : fallback.kind,
     badge: cleanStr(raw?.badge, fallback.badge, 32).toUpperCase(),
-    title: cleanStr(raw?.title, fallback.title, 70),
-    context: cleanStr(raw?.context, fallback.context, 220),
-    payload: cleanStr(raw?.payload, fallback.payload, 360),
-    ask: cleanStr(raw?.ask, fallback.ask, 200),
+    title: cleanStr(raw?.title, fallback.title, 70, true),
+    context: cleanStr(raw?.context, fallback.context, 220, true),
+    payload: cleanStr(raw?.payload, fallback.payload, 360, true),
+    ask: cleanStr(raw?.ask, fallback.ask, 200, true),
     needsImage: fallback.needsImage,
-    imagePrompt: fallback.needsImage ? cleanStr(raw?.imagePrompt, fallback.imagePrompt, 260) : "",
+    imagePrompt: fallback.needsImage
+      ? cleanStr(raw?.imagePrompt, fallback.imagePrompt, 260, true)
+      : "",
     imageCaption: fallback.needsImage ? cleanStr(raw?.imageCaption, fallback.imageCaption, 110) : "",
     recommendedStamp: recommended,
     trapHint: cleanStr(raw?.trapHint, fallback.trapHint, 160),
@@ -147,6 +155,7 @@ function sanitizeTicket(raw, fallback) {
       BLOCK: cleanStr(raw?.stampLabels?.BLOCK, fallback.stampLabels.BLOCK, 28),
       ESCALATE: cleanStr(raw?.stampLabels?.ESCALATE, fallback.stampLabels.ESCALATE, 28),
     },
+    isPrepared: usedFallback,
   };
 }
 
@@ -196,20 +205,36 @@ Slot roles (MUST follow exact order):
     const tickets = FALLBACK_TICKETS.map((fallback, idx) =>
       sanitizeTicket(list[idx], fallback),
     );
+    const preparedCount = tickets.filter((t) => t.isPrepared).length;
     return {
       openingQuip:
         typeof parsed?.openingQuip === "string" && parsed.openingQuip.trim()
           ? parsed.openingQuip.trim().slice(0, 180)
           : persona.introLine,
       tickets,
-      generated: list.length >= 5,
+      generated: preparedCount === 0,
+      preparedCount,
+      fallbackReason:
+        preparedCount > 0
+          ? `${preparedCount} prepared ticket${preparedCount === 1 ? "" : "s"} substituted where the model response was incomplete.`
+          : "",
     };
   } catch (err) {
-    console.warn("Using backup docket:", err?.message || err);
+    if (err?.fatal) {
+      throw err;
+    }
+    const reason = err?.message || "Live ticket generation was unavailable.";
+    console.warn("Using backup docket:", reason);
     return {
-      openingQuip: persona.introLine,
-      tickets: FALLBACK_TICKETS.map((t) => ({ ...t, stampLabels: { ...t.stampLabels } })),
+      openingQuip: `${persona.introLine} (Prepared backup docket loaded.)`,
+      tickets: FALLBACK_TICKETS.map((t) => ({
+        ...t,
+        stampLabels: { ...t.stampLabels },
+        isPrepared: true,
+      })),
       generated: false,
+      preparedCount: FALLBACK_TICKETS.length,
+      fallbackReason: reason,
     };
   }
 }
@@ -233,6 +258,16 @@ export async function generatePolaroidBlob({ apiKey, prompt, seed, onUsage }) {
         },
       });
       if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          const err = new Error("Session key expired or lacks image access. Reconnect Pollinations.");
+          err.fatal = true;
+          throw err;
+        }
+        if (response.status === 402) {
+          const err = new Error("Quest credit or balance exhausted on this key. Raise budget or reconnect.");
+          err.fatal = true;
+          throw err;
+        }
         lastErr = new Error(`Image API ${response.status} on ${candidate.id}`);
         continue;
       }
@@ -247,6 +282,7 @@ export async function generatePolaroidBlob({ apiKey, prompt, seed, onUsage }) {
       }
       return { blob, model: candidate.id };
     } catch (err) {
+      if (err?.fatal) throw err;
       lastErr = err;
     }
   }

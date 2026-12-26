@@ -87,6 +87,7 @@ const els = {
   loaderSub: $("loader-sub"),
   activeTicket: $("active-ticket"),
   ticketId: $("ticket-id"),
+  ticketPreparedBadge: $("ticket-prepared-badge"),
   ticketBadge: $("ticket-badge"),
   ticketTitle: $("ticket-title"),
   ticketContext: $("ticket-context"),
@@ -335,6 +336,9 @@ function ensurePolaroidFetch(ticket) {
     })
     .catch((err) => {
       state.polaroids.set(ticket.slot, { status: "failed", error: err?.message || "Image failed" });
+      if (err?.fatal) {
+        showAlert(err.message);
+      }
       const active = state.tickets[state.ticketIndex];
       if (active && active.slot === ticket.slot) {
         syncPolaroidUI(active);
@@ -359,6 +363,9 @@ function renderCurrentTicket() {
   els.auditCard.hidden = true;
 
   els.ticketId.textContent = `${ticket.id} // ${ticket.kind}`;
+  if (els.ticketPreparedBadge) {
+    els.ticketPreparedBadge.hidden = !ticket.isPrepared;
+  }
   els.ticketBadge.textContent = ticket.badge;
   els.ticketBadge.className = `ticket-flag ${FLAG_CLASSES[ticket.kind] || "flag-amber"}`;
   els.ticketTitle.textContent = ticket.title;
@@ -432,6 +439,13 @@ async function startShift() {
     });
     state.tickets = docket.tickets;
     els.crtDialogue.textContent = docket.openingQuip;
+    if (docket.preparedCount > 0) {
+      const prefix =
+        docket.preparedCount === docket.tickets.length
+          ? "Showing prepared backup tickets"
+          : `Showing ${docket.preparedCount} prepared ticket${docket.preparedCount === 1 ? "" : "s"}`;
+      showAlert(`${prefix} (${docket.fallbackReason || "live generator unavailable"}).`);
+    }
     // Prefetch first Polaroid right away so ticket #2 feels instant!
     const firstPhoto = state.tickets.find((t) => t.needsImage);
     if (firstPhoto) ensurePolaroidFetch(firstPhoto);
@@ -439,6 +453,9 @@ async function startShift() {
   } catch (err) {
     showAlert(err?.message || "Could not start shift.");
     showView("lobby");
+    if (err?.fatal) {
+      els.connect?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
   } finally {
     state.busy = false;
     updateSubmitEnabled();
